@@ -45,7 +45,7 @@ const markRead = (id) => (id && id !== 'test'
 const quietly = (fn) => Promise.resolve().then(fn).catch(() => {});
 
 self.addEventListener('push', (e) => {
-  const d = e.data ? e.data.json() : { title: 'Trợ lý thời gian', body: '' };
+  const d = e.data ? e.data.json() : { title: 'Bé Cú', body: '' };
   e.waitUntil(Promise.all([
     self.registration.showNotification(d.title, { body: d.body, tag: d.tag, data: { href: d.href } }),
     quietly(() => remember(d)),
