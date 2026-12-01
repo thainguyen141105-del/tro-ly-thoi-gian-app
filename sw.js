@@ -1,5 +1,5 @@
 // Service worker: chạy offline (lưu vỏ app) + hiện thông báo + mở đúng màn khi bấm thông báo.
-const CACHE = 'tro-ly-v2';
+const CACHE = 'tro-ly-v3';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
@@ -45,11 +45,33 @@ const markRead = (id) => (id && id !== 'test'
 const quietly = (fn) => Promise.resolve().then(fn).catch(() => {});
 
 self.addEventListener('push', (e) => {
-  const d = e.data ? e.data.json() : { title: 'Bé Cú', body: '' };
+  let d = { title: 'Bé Cú', body: '' };
+  if (e.data) {
+    try { d = e.data.json(); }
+    catch { try { d = { title: 'Bé Cú', body: e.data.text() }; } catch { /* giữ mặc định */ } }
+  }
+  const opts = {
+    body: d.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    data: { href: d.href },
+    ...(d.tag ? { tag: d.tag, renotify: true } : {}),
+  };
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title, { body: d.body, tag: d.tag, data: { href: d.href } }),
+    self.registration.showNotification(d.title || 'Bé Cú', opts),
     quietly(() => remember(d)),
   ]));
+});
+self.addEventListener('pushsubscriptionchange', (e) => {
+  // Khi trình duyệt / iOS tự đổi khoá đẩy lúc app tắt, đăng ký lại ngay với cùng applicationServerKey
+  const key = e.oldSubscription && e.oldSubscription.options && e.oldSubscription.options.applicationServerKey;
+  if (!key) return;
+  e.waitUntil(
+    self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+      .then((sub) => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        .then((cs) => cs.forEach((c) => c.postMessage({ pushResubscribed: sub.toJSON() }))))
+      .catch(() => {})
+  );
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
